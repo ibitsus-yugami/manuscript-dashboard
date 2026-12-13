@@ -3,12 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>はやて君と一緒に健康進捗管理ボード</title>
-    <!-- ファビコン（ブラウザのタブ用アイコン） -->
-<link rel="icon" href="はやてくん通常.png" type="image/png">
-
-<!-- スマホのホーム画面に追加したときのアイコン用 -->
-<link rel="apple-touch-icon" href="はやてくん通常.png">
+    <title>はやてくんと一緒に健康進捗管理ボード</title>
     <style>
         :root {
             --bg-color: #0f1115;
@@ -163,13 +158,13 @@
         }
         .habit-btn.status-maru { background-color: var(--success); color: #000; border-color: var(--success); font-weight: bold; }
 
-        .manager-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; align-items: start; width: 100%; box-sizing: border-box; }
-        .sidebar-list { display: flex; flex-direction: column; gap: 6px; max-height: 400px; overflow-y: auto; border-right: 1px solid var(--border-color); padding-right: 10px; width: 100%; box-sizing: border-box; }
+        .manager-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; width: 100%; box-sizing: border-box; }
+        .sidebar-list { display: flex; flex-direction: column; gap: 6px; max-height: 450px; overflow-y: auto; border-right: 1px solid var(--border-color); padding-right: 10px; width: 100%; box-sizing: border-box; }
         
         .list-item-btn {
             text-align: left; padding: 10px 14px; background: var(--gray); border: 1px solid var(--border-color); border-radius: 8px; cursor: pointer; font-size: 0.85rem; font-weight: 500; color: var(--text-color); transition: all 0.2s; 
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; 
-            width: 100%; max-width: 100%; box-sizing: border-box; display: flex; align-items: center; height: 42px;
+            width: 100%; max-width: 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; min-height: 42px;
         }
         .list-item-btn:hover { background: var(--hover-bg); border-color: var(--text-muted); }
         .list-item-btn.active { background: var(--primary); color: #000; border-color: var(--primary); font-weight: 700; }
@@ -180,12 +175,19 @@
         .edit-btn-primary { background-color: var(--primary); color: #000; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: 700; }
         .action-group { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
         .overview-box { background: var(--bg-color); border: 1px solid var(--border-color); border-radius: 8px; padding: 14px; margin-bottom: 12px; white-space: pre-wrap; word-break: break-all; font-size: 0.85rem; line-height: 1.5; color: var(--text-color); box-sizing: border-box; width: 100%; max-width: 100%; }
-        .overview-title { font-size: 1.05rem; font-weight: 700; color: #f8fafc; margin-bottom: 10px; word-break: break-all; }
+        .overview-title { font-size: 1.1rem; font-weight: 700; color: #f8fafc; margin-bottom: 10px; word-break: break-all; }
         .overview-link { display: inline-block; margin-bottom: 10px; color: var(--primary); word-break: break-all; font-size: 0.85rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         
+        /* 食レポ専用バッジ・評価スタイル */
+        .food-meta-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+        .food-tag { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); padding: 4px 10px; border-radius: 6px; font-size: 0.78rem; font-weight: 600; }
+        .food-area-tag { background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.3); padding: 4px 10px; border-radius: 6px; font-size: 0.78rem; font-weight: 600; }
+        .food-rating { color: #fbbf24; font-weight: 700; font-size: 0.9rem; letter-spacing: 1px; }
+        .food-date-tag { color: var(--text-muted); font-size: 0.78rem; margin-left: auto; }
+
         .img-preview-container { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
         .img-thumb-wrap { position: relative; display: inline-block; }
-        .uploaded-img-preview { width: 90px; height: 90px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border-color); cursor: pointer; transition: transform 0.2s; }
+        .uploaded-img-preview { width: 100px; height: 100px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border-color); cursor: pointer; transition: transform 0.2s; }
         .uploaded-img-preview:hover { transform: scale(1.03); }
         .img-delete-btn { position: absolute; top: -5px; right: -5px; background: var(--danger); color: white; border: none; border-radius: 50%; width: 20px; height: 20px; font-size: 0.65rem; cursor: pointer; display: flex; align-items: center; justify-content: center; }
         .file-name-display { font-size: 0.75rem; color: #38bdf8; margin-top: 4px; font-weight: 600; }
@@ -234,6 +236,7 @@
         <button class="tab-btn" onclick="switchTab('job-tab', this)">💼 仕事管理</button>
         <button class="tab-btn" onclick="switchTab('ideas-tab', this)">💡 ネタ帳</button>
         <button class="tab-btn" onclick="switchTab('inputs-tab', this)">🔗 インプット</button>
+        <button class="tab-btn" onclick="switchTab('food-tab', this)">🍽️ 食レポ</button>
     </div>
 
     <!-- タブ1: カレンダー -->
@@ -514,6 +517,33 @@
             </div>
         </div>
     </div>
+
+    <!-- タブ7: 食レポ管理エリア -->
+    <div id="food-tab" class="tab-content">
+        <div class="card">
+            <div class="section-header">
+                <h3 style="margin:0; color: #f8fafc; font-size: 1rem;">🍽️ 食レポ記録・グルメ帳</h3>
+                <button onclick="addFoodItem()" style="padding: 6px 12px; font-size: 0.75rem;">＋ 新規食レポ</button>
+            </div>
+            
+            <div class="filter-bar">
+                <button class="filter-btn active" onclick="setFoodFilter('all', this)">すべて</button>
+                <button class="filter-btn" onclick="setFoodFilter('カフェ・喫茶', this)">☕ カフェ・喫茶</button>
+                <button class="filter-btn" onclick="setFoodFilter('ランチ・定食', this)">🍱 ランチ・定食</button>
+                <button class="filter-btn" onclick="setFoodFilter('ラーメン・麺類', this)">🍜 ラーメン・麺類</button>
+                <button class="filter-btn" onclick="setFoodFilter('スイーツ', this)">🍰 スイーツ</button>
+                <button class="filter-btn" onclick="setFoodFilter('居酒屋・ディナー', this)">🍻 ディナー</button>
+                <button class="filter-btn" onclick="setFoodFilter('自炊・お取り寄せ', this)">🍳 自炊・お取り寄せ</button>
+            </div>
+
+            <div class="manager-layout">
+                <div class="sidebar-list" id="food-sidebar"></div>
+                <div class="detail-pane" id="food-detail">
+                    <p style="color: var(--text-muted); text-align: center; margin-top: 80px; font-size: 0.85rem;">食レポ項目が選択されていません。</p>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 <div id="image-modal" onclick="closeImageModal()">
@@ -568,19 +598,23 @@
         day_images_remipan: {},
         day_images_yukun: {},
         ideas: [],
-        inputs: []
+        inputs: [],
+        food_reports: []
     };
 
     let ideaEditingMap = {};
     let inputEditingMap = {};
+    let foodEditingMap = {};
     let selectedYear = new Date().getFullYear();
     let selectedMonth = new Date().getMonth() + 1;
     let selectedDay = new Date().getDate();
     let activeIdeaId = null;
     let activeInputId = null;
+    let activeFoodId = null;
     let isRemipanEditing = false;
     let isYukunEditing = false;
     let currentMatrixFilter = 'all';
+    let currentFoodFilter = 'all';
 
     function compressAndResizeImage(file, maxWidth = 800, quality = 0.6) {
         return new Promise((resolve) => {
@@ -646,6 +680,7 @@
                 appData.day_images_yukun = cloudData.day_images_yukun ?? {};
                 appData.ideas = cloudData.ideas ?? [];
                 appData.inputs = cloudData.inputs ?? [];
+                appData.food_reports = cloudData.food_reports ?? [];
 
                 if (appData.ideas.length > 0 && (activeIdeaId === null || !appData.ideas.some(i => i.id === activeIdeaId))) {
                     activeIdeaId = appData.ideas[0].id;
@@ -657,6 +692,12 @@
                     activeInputId = appData.inputs[0].id;
                 } else if (appData.inputs.length === 0) {
                     activeInputId = null;
+                }
+
+                if (appData.food_reports.length > 0 && (activeFoodId === null || !appData.food_reports.some(i => i.id === activeFoodId))) {
+                    activeFoodId = appData.food_reports[0].id;
+                } else if (appData.food_reports.length === 0) {
+                    activeFoodId = null;
                 }
 
                 updateUI();
@@ -714,6 +755,7 @@
         updateSelectedDayView();
         renderIdeasManager();
         renderInputsManager();
+        renderFoodManager();
     }
 
     function renderJobStats() {
@@ -796,7 +838,7 @@
 
     window.setMatrixFilter = function(filterType, btnElement) {
         currentMatrixFilter = filterType;
-        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('#matrix-tab .filter-btn').forEach(b => b.classList.remove('active'));
         btnElement.classList.add('active');
         renderMatrixTable();
     }
@@ -1573,6 +1615,7 @@
         else { btn.textContent = '-'; }
     }
 
+    /* ================= ネタ帳管理 ================= */
     window.addIdeaItem = async function() {
         const newItem = { id: Date.now(), title: '新しいネタ', content: '', images: [] };
         ideaEditingMap[newItem.id] = true;
@@ -1684,6 +1727,7 @@
         }
     }
 
+    /* ================= インプット管理 ================= */
     window.addInputItem = async function() {
         const newItem = { id: Date.now(), title: '新しいインプット', link: '', content: '', images: [] };
         inputEditingMap[newItem.id] = true;
@@ -1791,8 +1835,202 @@
                 <label style="font-size:0.85rem; font-weight:600; display:block; margin-bottom:4px;">メモ・感想:</label>
                 <textarea id="input-content-input-${item.id}" class="memo-box" style="height: 140px;">${item.content || ''}</textarea>
                 <div style="margin-top: 12px;">
-                    <label style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:4px;">画像追加 (複数・一括選択可):</label>
+                    <label style="font-size:0.80rem; font-weight:600; display:block; margin-bottom:4px;">画像追加 (複数・一括選択可):</label>
                     <input type="file" accept="image/*" multiple onchange="handleItemImageUpload('inputs', ${item.id}, this)">
+                </div>
+                ${imgHtml ? `<div class="img-preview-container">${imgHtml}</div>` : ''}
+            `;
+        }
+    }
+
+    /* ================= 食レポ管理 ================= */
+    window.setFoodFilter = function(category, btnElement) {
+        currentFoodFilter = category;
+        document.querySelectorAll('#food-tab .filter-btn').forEach(b => b.classList.remove('active'));
+        btnElement.classList.add('active');
+        renderFoodManager();
+    }
+
+    window.addFoodItem = async function() {
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const newItem = { 
+            id: Date.now(), 
+            shopName: '新しいお店・メニュー', 
+            category: 'カフェ・喫茶',
+            area: '',
+            rating: 5,
+            visitDate: todayStr,
+            link: '', 
+            content: '', 
+            images: [] 
+        };
+        foodEditingMap[newItem.id] = true;
+        await updateCloudData(data => {
+            if (!data.food_reports) data.food_reports = [];
+            data.food_reports.unshift(newItem);
+        });
+        activeFoodId = newItem.id;
+        renderFoodManager();
+    }
+
+    window.deleteFoodItem = async function(id) {
+        if (!confirm("この食レポ記録を削除しますか？")) return;
+        delete foodEditingMap[id];
+        await updateCloudData(data => {
+            if (!data.food_reports) data.food_reports = [];
+            data.food_reports = data.food_reports.filter(i => i.id !== id);
+        });
+        if (activeFoodId === id) {
+            activeFoodId = appData.food_reports.length > 0 ? appData.food_reports[0].id : null;
+        }
+        renderFoodManager();
+    }
+
+    window.selectFood = function(id) { activeFoodId = id; renderFoodManager(); }
+    window.toggleFoodEdit = function(id) { foodEditingMap[id] = !foodEditingMap[id]; renderFoodDetail(); }
+
+    window.saveFoodEdit = async function(id) {
+        const shopNameVal = document.getElementById(`food-shop-input-${id}`).value;
+        const categoryVal = document.getElementById(`food-category-input-${id}`).value;
+        const areaVal = document.getElementById(`food-area-input-${id}`).value;
+        const ratingVal = Number(document.getElementById(`food-rating-input-${id}`).value) || 5;
+        const visitDateVal = document.getElementById(`food-date-input-${id}`).value;
+        const linkVal = document.getElementById(`food-link-input-${id}`).value;
+        const contentVal = document.getElementById(`food-content-input-${id}`).value;
+
+        await updateCloudData(data => {
+            const item = data.food_reports.find(i => i.id === id);
+            if (item) { 
+                item.shopName = shopNameVal; 
+                item.category = categoryVal;
+                item.area = areaVal;
+                item.rating = ratingVal;
+                item.visitDate = visitDateVal;
+                item.link = linkVal; 
+                item.content = contentVal; 
+            }
+        });
+        foodEditingMap[id] = false;
+        renderFoodManager();
+    }
+
+    function renderFoodManager() {
+        renderFoodSidebar();
+        renderFoodDetail();
+    }
+
+    function renderFoodSidebar() {
+        const sidebar = document.getElementById('food-sidebar');
+        if (!sidebar) return;
+        sidebar.innerHTML = '';
+        const list = appData.food_reports || [];
+        const filteredList = currentFoodFilter === 'all' 
+            ? list 
+            : list.filter(item => item.category === currentFoodFilter);
+
+        if (filteredList.length === 0) {
+            sidebar.innerHTML = '<span style="font-size:0.85rem; color:var(--text-muted); padding:10px;">該当する食レポがありません</span>';
+            return;
+        }
+
+        filteredList.forEach(item => {
+            const btn = document.createElement('button');
+            btn.className = `list-item-btn ${item.id === activeFoodId ? 'active' : ''}`;
+            const stars = '★'.repeat(item.rating || 5);
+            btn.innerHTML = `
+                <span style="overflow:hidden; text-overflow:ellipsis;">${item.shopName || '(無題)'}</span>
+                <span style="font-size:0.7rem; color:${item.id === activeFoodId ? '#000' : '#fbbf24'}; margin-left:6px; flex-shrink:0;">${stars}</span>
+            `;
+            btn.onclick = () => selectFood(item.id);
+            sidebar.appendChild(btn);
+        });
+    }
+
+    function renderFoodDetail() {
+        const pane = document.getElementById('food-detail');
+        if (!pane) return;
+        const item = (appData.food_reports || []).find(i => i.id === activeFoodId);
+        if (!item) { 
+            pane.innerHTML = '<p style="color: var(--text-muted); text-align: center; margin-top: 80px; font-size: 0.85rem;">食レポ項目が選択されていません。</p>'; 
+            return; 
+        }
+        const isEditing = !!foodEditingMap[item.id];
+
+        let imgHtml = '';
+        (item.images || []).forEach((imgSrc, imgIdx) => {
+            imgHtml += `
+                <div class="img-thumb-wrap">
+                    <img src="${imgSrc}" class="uploaded-img-preview" onclick="openImageModal('${imgSrc}')" title="クリックして拡大">
+                    ${isEditing ? `<button class="img-delete-btn" onclick="deleteItemImage('food_reports', ${item.id}, ${imgIdx})">×</button>` : ''}
+                </div>
+            `;
+        });
+
+        if (!isEditing) {
+            const stars = '★'.repeat(item.rating || 5) + '☆'.repeat(5 - (item.rating || 5));
+            pane.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap:wrap; gap:8px;">
+                    <h3 style="margin: 0; color: #f8fafc; font-size:1rem;">🍽️ 食レポ詳細</h3>
+                    <div class="action-group">
+                        <button class="edit-btn-primary" onclick="toggleFoodEdit(${item.id})">編集する</button>
+                        <button class="delete-btn-danger" onclick="deleteFoodItem(${item.id})">削除</button>
+                    </div>
+                </div>
+                <div class="overview-title">${item.shopName || '(無題)'}</div>
+                <div class="food-meta-bar">
+                    <span class="food-tag">${item.category || '未分類'}</span>
+                    ${item.area ? `<span class="food-area-tag">📍 ${item.area}</span>` : ''}
+                    <span class="food-rating">${stars}</span>
+                    ${item.visitDate ? `<span class="food-date-tag">訪問日: ${item.visitDate}</span>` : ''}
+                </div>
+                ${item.link ? `<a href="${item.link}" target="_blank" class="overview-link">🗺️ お店・マップリンク: ${item.link}</a>` : ''}
+                <div class="overview-box">${item.content || '<span style="color:var(--text-muted);">感想・コメントはありません</span>'}</div>
+                ${imgHtml ? `<div class="img-preview-container">${imgHtml}</div>` : ''}
+            `;
+        } else {
+            const categories = ['カフェ・喫茶', 'ランチ・定食', 'ラーメン・麺類', 'スイーツ', '居酒屋・ディナー', '自炊・お取り寄せ'];
+            const catOptions = categories.map(c => `<option value="${c}" ${item.category === c ? 'selected' : ''}>${c}</option>`).join('');
+            const ratingOptions = [5, 4, 3, 2, 1].map(r => `<option value="${r}" ${(item.rating || 5) === r ? 'selected' : ''}>${'★'.repeat(r)} (${r})</option>`).join('');
+
+            pane.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap:wrap; gap:8px;">
+                    <h3 style="margin: 0; color: #f8fafc; font-size:1rem;">🍽️ 食レポ編集</h3>
+                    <div class="action-group">
+                        <button class="edit-btn-primary" onclick="saveFoodEdit(${item.id})">登録する</button>
+                        <button class="delete-btn-danger" onclick="deleteFoodItem(${item.id})">削除</button>
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+                    <div>
+                        <label style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:4px;">店名 / メニュー名:</label>
+                        <input type="text" id="food-shop-input-${item.id}" value="${item.shopName || ''}">
+                    </div>
+                    <div>
+                        <label style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:4px;">ジャンル:</label>
+                        <select id="food-category-input-${item.id}">${catOptions}</select>
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+                    <div>
+                        <label style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:4px;">エリア・駅名:</label>
+                        <input type="text" id="food-area-input-${item.id}" value="${item.area || ''}" placeholder="吉祥寺・海老名など">
+                    </div>
+                    <div>
+                        <label style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:4px;">おすすめ度:</label>
+                        <select id="food-rating-input-${item.id}">${ratingOptions}</select>
+                    </div>
+                    <div>
+                        <label style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:4px;">訪問日:</label>
+                        <input type="date" id="food-date-input-${item.id}" value="${item.visitDate || ''}">
+                    </div>
+                </div>
+                <label style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:4px;">Googleマップ / 参考URL:</label>
+                <input type="text" id="food-link-input-${item.id}" value="${item.link || ''}" placeholder="https://maps.google.com/..." style="margin-bottom:12px;">
+                <label style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:4px;">味の感想・メモ:</label>
+                <textarea id="food-content-input-${item.id}" class="memo-box" style="height: 120px;" placeholder="美味しかったメニューや雰囲気など...">${item.content || ''}</textarea>
+                <div style="margin-top: 12px;">
+                    <label style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:4px;">料理写真追加 (複数・一括選択可):</label>
+                    <input type="file" accept="image/*" multiple onchange="handleItemImageUpload('food_reports', ${item.id}, this)">
                 </div>
                 ${imgHtml ? `<div class="img-preview-container">${imgHtml}</div>` : ''}
             `;
