@@ -103,7 +103,6 @@
         }
         input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-glow); }
 
-        /* 日付入力＋カレンダーボタン＋クリアボタンの共通UI */
         .date-control-group {
             display: flex; align-items: center; gap: 6px; width: 100%;
         }
@@ -210,7 +209,6 @@
         .overview-title { font-size: 1.1rem; font-weight: 700; color: #f8fafc; margin-bottom: 10px; word-break: break-all; }
         .overview-link { display: inline-block; margin-bottom: 10px; color: var(--primary); word-break: break-all; font-size: 0.85rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         
-        /* 食レポ専用スタイル・マップ */
         .food-search-row {
             display: grid; grid-template-columns: 1fr 200px auto; gap: 10px; margin-bottom: 12px; align-items: center;
         }
@@ -589,14 +587,12 @@
                 </div>
             </div>
 
-            <!-- キーワード検索 ＆ 都道府県絞り込み -->
             <div class="food-search-row">
-                <input type="text" id="food-search-input" placeholder="🔍 店名・商品名・場所・感想キーワードで検索..." oninput="onFoodSearchChange(this.value)" style="padding: 8px 12px; font-size: 0.85rem;">
+                <input type="text" id="food-search-input" placeholder="🔍 店名・商品名・住所・感想キーワードで検索..." oninput="onFoodSearchChange(this.value)" style="padding: 8px 12px; font-size: 0.85rem;">
                 <select id="food-pref-filter" onchange="onFoodPrefFilterChange(this.value)" style="padding: 8px 10px; font-size: 0.85rem;"></select>
                 <button onclick="resetFoodFilters()" style="background:var(--gray); color:var(--text-muted); border:1px solid var(--border-color); padding: 8px 12px; font-size: 0.78rem;">条件クリア</button>
             </div>
 
-            <!-- マップ表示エリア -->
             <div id="food-map-wrapper">
                 <div id="food-map"></div>
                 <div class="food-map-hint">
@@ -675,7 +671,6 @@
         updateImgBBKeyButton();
     };
 
-    /* 共通：カレンダーピッカー起動＆日付クリア機能 */
     window.openDatePicker = function(inputId) {
         const el = document.getElementById(inputId);
         if (!el) return;
@@ -765,7 +760,7 @@
     let ideaEditingMap = {};
     let inputEditingMap = {};
     let foodEditingMap = {};
-    let foodTempCoordsMap = {}; // 編集中の仮座標 { [id]: { lat, lng } | null }
+    let foodTempCoordsMap = {};
     let selectedYear = new Date().getFullYear();
     let selectedMonth = new Date().getMonth() + 1;
     let selectedDay = new Date().getDate();
@@ -895,12 +890,13 @@
                 ? `<img src="${item.images[0]}" style="width:100%; max-height:90px; object-fit:cover; border-radius:6px; margin-top:6px; display:block;">`
                 : '';
             const stars = '★'.repeat(item.rating || 5);
+            const locLabel = item.mapAddress || [item.prefecture, item.area].filter(Boolean).join(' ');
 
             const popupContent = `
                 <div style="min-width:160px; max-width:220px; color:#0f1115; font-family:sans-serif;">
                     <div style="font-weight:700; font-size:0.9rem; margin-bottom:2px;">${item.shopName || '(無題)'}</div>
                     <div style="font-size:0.75rem; color:#d97706; font-weight:700;">${stars} <span style="color:#475569;">(${item.category || ''})</span></div>
-                    ${item.prefecture || item.area ? `<div style="font-size:0.72rem; color:#2563eb; margin-top:2px;">📍 ${[item.prefecture, item.area].filter(Boolean).join(' ')}</div>` : ''}
+                    ${locLabel ? `<div style="font-size:0.72rem; color:#2563eb; margin-top:2px;">📍 ${locLabel}</div>` : ''}
                     ${thumbHtml}
                     <button onclick="window.selectFoodFromMap(${item.id})" style="margin-top:6px; width:100%; padding:4px 8px; background:#10b981; color:#000; border:none; border-radius:4px; font-weight:700; font-size:0.75rem; cursor:pointer;">詳細を開く</button>
                 </div>
@@ -917,7 +913,6 @@
             foodMarkersLayer.addLayer(marker);
         });
 
-        // 編集中のアイテムがまだ新規や未保存でピンだけ仮置きされた場合
         if (activeFoodId && foodEditingMap[activeFoodId] && foodTempCoordsMap[activeFoodId]) {
             const existsInFiltered = filteredList.some(i => i.id === activeFoodId);
             if (!existsInFiltered) {
@@ -929,7 +924,7 @@
         const statusEl = document.getElementById('food-map-status');
         if (statusEl) {
             if (activeFoodId && foodEditingMap[activeFoodId]) {
-                statusEl.textContent = `✏️ 編集中：地図上をクリックするか「場所からピン検索」でピンの位置を設定できます（表示中ピン: ${pinCount}件）`;
+                statusEl.textContent = `✏️ 編集中：住所を入れて「場所からピン検索」を押すか、地図上をクリックしてピンを設定してね（表示中ピン: ${pinCount}件）`;
             } else {
                 statusEl.textContent = `📍 表示中のピン: ${pinCount}件（ピンをクリックすると吹き出しが出ます）`;
             }
@@ -942,69 +937,66 @@
         renderFoodDetail();
     };
 
+    async function geocodeQuery(query) {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`;
+        const res = await fetch(url, { headers: { 'Accept-Language': 'ja' } });
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+            return {
+                lat: Number(parseFloat(data[0].lat).toFixed(6)),
+                lng: Number(parseFloat(data[0].lon).toFixed(6))
+            };
+        }
+        return null;
+    }
+
     window.searchFoodLocationPin = async function(id) {
-        const shopVal = (document.getElementById(`food-shop-input-${id}`)?.value || '').trim();
+        const addressVal = (document.getElementById(`food-address-input-${id}`)?.value || '').trim();
         const prefVal = (document.getElementById(`food-pref-input-${id}`)?.value || '').trim();
         const areaVal = (document.getElementById(`food-area-input-${id}`)?.value || '').trim();
-
-        const queryParts = [];
-        if (prefVal && prefVal !== '海外' && prefVal !== '通販・お取り寄せ' && prefVal !== 'その他') {
-            queryParts.push(prefVal);
-        }
-        if (areaVal) queryParts.push(areaVal);
-        if (shopVal && shopVal !== '新しいお店・メニュー') queryParts.push(shopVal);
-
-        const query = queryParts.join(' ').trim();
-        if (!query) {
-            alert("都道府県・エリア・店名のいずれかを入力してからピン検索を押してね。");
-            return;
-        }
+        const shopVal = (document.getElementById(`food-shop-input-${id}`)?.value || '').trim();
 
         const statusLabel = document.getElementById(`food-pin-status-${id}`);
         if (statusLabel) statusLabel.textContent = "検索中...";
 
         try {
-            const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`;
-            const res = await fetch(url, { headers: { 'Accept-Language': 'ja' } });
-            const data = await res.json();
+            let coords = null;
 
-            if (!Array.isArray(data) || data.length === 0) {
-                // エリア・都道府県だけで再検索
-                const fallbackQuery = [prefVal, areaVal].filter(v => v && v !== '海外' && v !== '通販・お取り寄せ' && v !== 'その他').join(' ').trim();
-                if (fallbackQuery && fallbackQuery !== query) {
-                    const res2 = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(fallbackQuery)}`, { headers: { 'Accept-Language': 'ja' } });
-                    const data2 = await res2.json();
-                    if (Array.isArray(data2) && data2.length > 0) {
-                        const lat = Number(parseFloat(data2[0].lat).toFixed(6));
-                        const lng = Number(parseFloat(data2[0].lon).toFixed(6));
-                        foodTempCoordsMap[id] = { lat, lng };
-                        updateEditingPinDisplay(id);
-                        if (!isFoodMapVisible) toggleFoodMap();
-                        setTimeout(() => {
-                            if (foodMap) {
-                                foodMap.invalidateSize();
-                                foodMap.setView([lat, lng], 14);
-                            }
-                            renderFoodMapMarkers();
-                        }, 120);
-                        return;
-                    }
+            if (addressVal) {
+                coords = await geocodeQuery(addressVal);
+                if (!coords && prefVal && !addressVal.includes(prefVal)) {
+                    coords = await geocodeQuery(`${prefVal} ${addressVal}`);
                 }
-                if (statusLabel) statusLabel.textContent = "見つかりませんでした（地図を直接クリックして指定できます）";
-                alert("場所が見つかりませんでした。駅名や市町村名を入れるか、上の地図を直接クリックしてピンを立ててね。");
+            } else {
+                const fallbackParts = [];
+                if (prefVal && prefVal !== '海外' && prefVal !== '通販・お取り寄せ' && prefVal !== 'その他') {
+                    fallbackParts.push(prefVal);
+                }
+                if (areaVal) fallbackParts.push(areaVal);
+                if (shopVal && shopVal !== '新しいお店・メニュー') fallbackParts.push(shopVal);
+                const fallbackQuery = fallbackParts.join(' ').trim();
+                if (!fallbackQuery) {
+                    if (statusLabel) statusLabel.textContent = "ピン未設定（住所を入力して検索してください）";
+                    alert("マップピン用の住所を入力してから「場所からピン検索」を押してね。");
+                    return;
+                }
+                coords = await geocodeQuery(fallbackQuery);
+            }
+
+            if (!coords) {
+                if (statusLabel) statusLabel.textContent = "住所が見つかりませんでした（地図をクリックして指定できます）";
+                alert("入力された住所が見つかりませんでした。番地を少し省くか、上の地図を直接クリックしてピンを立ててね。");
                 return;
             }
 
-            const lat = Number(parseFloat(data[0].lat).toFixed(6));
-            const lng = Number(parseFloat(data[0].lon).toFixed(6));
-            foodTempCoordsMap[id] = { lat, lng };
+            foodTempCoordsMap[id] = coords;
             updateEditingPinDisplay(id);
 
             if (!isFoodMapVisible) toggleFoodMap();
             setTimeout(() => {
                 if (foodMap) {
                     foodMap.invalidateSize();
-                    foodMap.setView([lat, lng], 15);
+                    foodMap.setView([coords.lat, coords.lng], 15);
                 }
                 renderFoodMapMarkers();
             }, 120);
@@ -1028,7 +1020,7 @@
             statusLabel.textContent = `📍 ピン設定済 (${coords.lat}, ${coords.lng})`;
             statusLabel.style.color = '#34d399';
         } else {
-            statusLabel.textContent = 'ピン未設定（検索または地図クリックで設定）';
+            statusLabel.textContent = 'ピン未設定（住所検索または地図クリックで設定）';
             statusLabel.style.color = 'var(--text-muted)';
         }
     }
@@ -2339,7 +2331,7 @@
                 <label style="font-size:0.85rem; font-weight:600; display:block; margin-bottom:4px;">メモ・感想:</label>
                 <textarea id="input-content-input-${item.id}" class="memo-box" style="height: 140px;">${item.content || ''}</textarea>
                 <div style="margin-top: 12px;">
-                    <label style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:4px;">画像追加 (複数・一括選択可):</label>
+                    <label style="font-size:0.80rem; font-weight:600; display:block; margin-bottom:4px;">画像追加 (複数・一括選択可):</label>
                     <input type="file" accept="image/*" multiple onchange="handleItemImageUpload('inputs', ${item.id}, this)">
                 </div>
                 ${imgHtml ? `<div class="img-preview-container">${imgHtml}</div>` : ''}
@@ -2380,7 +2372,7 @@
             if (currentFoodFilter !== 'all' && item.category !== currentFoodFilter) {
                 return false;
             }
-            const itemPref = item.prefecture || detectPrefectureFromText(item.area || '');
+            const itemPref = item.prefecture || detectPrefectureFromText(item.area || '') || detectPrefectureFromText(item.mapAddress || '');
             if (currentFoodPrefFilter !== 'all' && itemPref !== currentFoodPrefFilter) {
                 return false;
             }
@@ -2390,6 +2382,7 @@
                     item.category,
                     item.prefecture,
                     item.area,
+                    item.mapAddress,
                     item.content
                 ].filter(Boolean).join(' ').toLowerCase();
                 if (!haystack.includes(currentFoodSearchQuery)) {
@@ -2504,6 +2497,7 @@
             category: defaultCat,
             prefecture: defaultPref,
             area: '',
+            mapAddress: '',
             lat: null,
             lng: null,
             rating: 5,
@@ -2562,6 +2556,7 @@
         const categoryVal = document.getElementById(`food-category-input-${id}`).value;
         const prefVal = document.getElementById(`food-pref-input-${id}`).value;
         const areaVal = document.getElementById(`food-area-input-${id}`).value;
+        const addressVal = document.getElementById(`food-address-input-${id}`).value;
         const ratingVal = Number(document.getElementById(`food-rating-input-${id}`).value) || 5;
         const visitDateVal = document.getElementById(`food-date-input-${id}`).value;
         const linkVal = document.getElementById(`food-link-input-${id}`).value;
@@ -2575,6 +2570,7 @@
                 item.category = categoryVal;
                 item.prefecture = prefVal;
                 item.area = areaVal;
+                item.mapAddress = addressVal;
                 item.rating = ratingVal;
                 item.visitDate = visitDateVal;
                 item.link = linkVal; 
@@ -2644,7 +2640,7 @@
 
         if (!isEditing) {
             const stars = '★'.repeat(item.rating || 5) + '☆'.repeat(5 - (item.rating || 5));
-            const displayPref = item.prefecture || detectPrefectureFromText(item.area || '');
+            const displayPref = item.prefecture || detectPrefectureFromText(item.area || '') || detectPrefectureFromText(item.mapAddress || '');
             const hasPin = typeof item.lat === 'number' && typeof item.lng === 'number';
             pane.innerHTML = `
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap:wrap; gap:8px;">
@@ -2663,7 +2659,8 @@
                     <span class="food-rating">${stars}</span>
                     ${item.visitDate ? `<span class="food-date-tag">日付: ${item.visitDate}</span>` : ''}
                 </div>
-                ${item.link ? `<a href="${item.link}" target="_blank" class="overview-link">🔗 お店・商品リンク: ${item.link}</a>` : ''}
+                ${item.mapAddress ? `<div style="font-size:0.82rem; color:#94a3b8; margin-bottom:8px;">📍 ピン住所: ${item.mapAddress}</div>` : ''}
+                ${item.link ? `<a href="${item.link}" target="_blank" class="overview-link">🔗 商品・公式サイトURL: ${item.link}</a>` : ''}
                 <div class="overview-box">${item.content || '<span style="color:var(--text-muted);">感想・コメントはありません</span>'}</div>
                 ${imgHtml ? `<div class="img-preview-container">${imgHtml}</div>` : ''}
             `;
@@ -2673,7 +2670,7 @@
                 categories.push(item.category);
             }
             const catOptions = categories.map(c => `<option value="${c}" ${item.category === c ? 'selected' : ''}>${c}</option>`).join('');
-            const currentPref = item.prefecture || detectPrefectureFromText(item.area || '');
+            const currentPref = item.prefecture || detectPrefectureFromText(item.area || '') || detectPrefectureFromText(item.mapAddress || '');
             const prefOptions = `<option value="">未選択</option>` +
                 prefecturesList.map(p => `<option value="${p}" ${currentPref === p ? 'selected' : ''}>${p}</option>`).join('');
             const ratingOptions = [5, 4, 3, 2, 1].map(r => `<option value="${r}" ${(item.rating || 5) === r ? 'selected' : ''}>${'★'.repeat(r)} (${r})</option>`).join('');
@@ -2681,7 +2678,7 @@
             const coords = (item.id in foodTempCoordsMap)
                 ? foodTempCoordsMap[item.id]
                 : (typeof item.lat === 'number' && typeof item.lng === 'number' ? { lat: item.lat, lng: item.lng } : null);
-            const pinStatusText = coords ? `📍 ピン設定済 (${coords.lat}, ${coords.lng})` : 'ピン未設定（検索または地図クリックで設定）';
+            const pinStatusText = coords ? `📍 ピン設定済 (${coords.lat}, ${coords.lng})` : 'ピン未設定（住所検索または地図クリックで設定）';
             const pinStatusColor = coords ? '#34d399' : 'var(--text-muted)';
 
             pane.innerHTML = `
@@ -2726,7 +2723,13 @@
                         </div>
                     </div>
                 </div>
-                <div style="background: var(--gray); padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 12px;">
+
+                <label style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:4px;">商品 / 公式サイトURL:</label>
+                <input type="text" id="food-link-input-${item.id}" value="${item.link || ''}" placeholder="https://www.example.com/..." style="margin-bottom:12px;">
+
+                <div style="background: var(--gray); padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 12px;">
+                    <label style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:4px;">📍 マップピン用の住所:</label>
+                    <input type="text" id="food-address-input-${item.id}" value="${item.mapAddress || ''}" placeholder="例：神奈川県相模原市南区相模大野..." style="margin-bottom: 8px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                         <span id="food-pin-status-${item.id}" style="font-size: 0.78rem; font-weight: 600; color: ${pinStatusColor};">${pinStatusText}</span>
                         <div style="display: flex; gap: 6px;">
@@ -2735,8 +2738,7 @@
                         </div>
                     </div>
                 </div>
-                <label style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:4px;">Googleマップ / 商品URL:</label>
-                <input type="text" id="food-link-input-${item.id}" value="${item.link || ''}" placeholder="https://..." style="margin-bottom:12px;">
+
                 <label style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:4px;">味の感想・メモ:</label>
                 <textarea id="food-content-input-${item.id}" class="memo-box" style="height: 120px;" placeholder="美味しかったポイントやリピートしたいかなど...">${item.content || ''}</textarea>
                 <div style="margin-top: 12px;">
