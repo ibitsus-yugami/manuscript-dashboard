@@ -131,40 +131,22 @@
 
         .gcal-btn { background-color: #3b82f6 !important; color: #fff !important; }
 
-        /* 進捗ボード：円グラフ＆ミニマルマトリクス */
-        .matrix-chart-banner {
-            display: flex; align-items: center; justify-content: space-between; gap: 20px;
-            background: var(--bg-color); border: 1px solid var(--border-color); border-radius: 12px;
-            padding: 14px 18px; margin-bottom: 16px; flex-wrap: wrap;
+        /* 進捗ボード：コンパクト円グラフ＆ミニマルマトリクス */
+        .matrix-top-summary {
+            display: flex; align-items: center; justify-content: space-between; gap: 14px;
+            margin-bottom: 14px; flex-wrap: wrap;
         }
-        .matrix-chart-left {
-            display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
-        }
-        .donut-wrap {
-            position: relative; width: 88px; height: 88px; flex-shrink: 0;
+        .donut-compact-wrap {
+            position: relative; width: 72px; height: 72px; flex-shrink: 0;
+            background: var(--bg-color); border: 1px solid var(--border-color); border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
         }
         .donut-center-text {
             position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
             pointer-events: none;
         }
         .donut-percent {
-            font-size: 1.05rem; font-weight: 800; color: #f8fafc; line-height: 1.1;
-        }
-        .donut-sub {
-            font-size: 0.62rem; color: var(--text-muted); margin-top: 2px;
-        }
-        .chart-legend-list {
-            display: flex; flex-direction: column; gap: 6px;
-        }
-        .chart-legend-item {
-            display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--text-color);
-            cursor: pointer; padding: 3px 8px; border-radius: 6px; transition: background 0.15s;
-        }
-        .chart-legend-item:hover {
-            background: var(--hover-bg);
-        }
-        .legend-dot {
-            width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+            font-size: 0.92rem; font-weight: 800; color: #f8fafc; line-height: 1;
         }
 
         .matrix-toolbar-row {
@@ -200,6 +182,14 @@
         .matrix-table td:first-child { position: sticky; left: 0; background: var(--card-bg); z-index: 5; font-weight: 600; text-align: left; padding-left: 12px; }
         .matrix-table tr:hover td { background: rgba(37, 43, 54, 0.45); }
 
+        .row-mini-delete {
+            background: transparent; color: var(--text-muted); border: 1px solid transparent;
+            padding: 2px 7px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; cursor: pointer;
+        }
+        .row-mini-delete:hover {
+            background: rgba(239, 68, 68, 0.15); color: #f87171; border-color: rgba(239, 68, 68, 0.35); box-shadow: none;
+        }
+
         .matrix-cell-inner {
             display: inline-flex; align-items: center; justify-content: center; gap: 6px;
         }
@@ -207,7 +197,7 @@
             width: 15px !important; height: 15px !important; accent-color: var(--primary); cursor: pointer; margin: 0; flex-shrink: 0;
         }
 
-        /* ミニマルバッジ（スッキリ表示） */
+        /* ミニマルバッジ */
         .minimal-badge {
             display: inline-flex; align-items: center; justify-content: center; gap: 4px;
             cursor: pointer; transition: all 0.15s ease; user-select: none;
@@ -580,21 +570,29 @@
                 </div>
             </div>
 
-            <!-- 3色円グラフ（ドーナツチャート）サマリー -->
-            <div class="matrix-chart-banner" id="matrix-donut-banner"></div>
+            <!-- コンパクト3色円グラフ ＆ フィルター -->
+            <div class="matrix-top-summary">
+                <div id="matrix-donut-compact"></div>
+                <div class="filter-bar" style="margin-bottom:0;">
+                    <button class="filter-btn active" data-filter="all" onclick="setMatrixFilter('all', this)">すべて</button>
+                    <button class="filter-btn" data-filter="active" onclick="setMatrixFilter('active', this)">進行中</button>
+                    <button class="filter-btn" data-filter="todo" onclick="setMatrixFilter('todo', this)">未着手</button>
+                    <button class="filter-btn" data-filter="completed" onclick="setMatrixFilter('completed', this)">完了</button>
+                </div>
+            </div>
 
             <!-- 工程グループタブ ＆ 表示モード / 一括選択スイッチ -->
             <div class="matrix-toolbar-row">
                 <div class="group-pill-bar" id="matrix-group-bar">
-                    <button class="group-pill-btn active" onclick="setMatrixProcessGroup('all', this)">すべて表示</button>
-                    <button class="group-pill-btn" onclick="setMatrixProcessGroup('planning', this)">📝 構成</button>
-                    <button class="group-pill-btn" onclick="setMatrixProcessGroup('drawing', this)">✏️ 作画</button>
-                    <button class="group-pill-btn" onclick="setMatrixProcessGroup('finishing', this)">✨ 仕上げ</button>
-                    <button class="group-pill-btn" onclick="setMatrixProcessGroup('other', this)">📌 その他</button>
+                    <button class="group-pill-btn active" onclick="setMatrixProcessGroup('all', this)">すべて</button>
+                    <button class="group-pill-btn" onclick="setMatrixProcessGroup('planning', this)">構成</button>
+                    <button class="group-pill-btn" onclick="setMatrixProcessGroup('drawing', this)">作画</button>
+                    <button class="group-pill-btn" onclick="setMatrixProcessGroup('finishing', this)">仕上げ</button>
+                    <button class="group-pill-btn" onclick="setMatrixProcessGroup('other', this)">その他</button>
                 </div>
                 <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-                    <button id="matrix-bulk-toggle-btn" onclick="toggleMatrixBulkMode()" style="background:var(--gray); color:var(--text-color); border:1px solid var(--border-color); padding:6px 11px; font-size:0.76rem;">☑️ 一括選択モード</button>
-                    <button id="matrix-style-toggle-btn" onclick="toggleMatrixBadgeStyle()" style="background:var(--gray); color:var(--text-muted); border:1px solid var(--border-color); padding:6px 11px; font-size:0.76rem;">✨ ミニマル表示中</button>
+                    <button id="matrix-bulk-toggle-btn" onclick="toggleMatrixBulkMode()" style="background:var(--gray); color:var(--text-color); border:1px solid var(--border-color); padding:6px 11px; font-size:0.76rem;">☑️ 一括選択</button>
+                    <button id="matrix-style-toggle-btn" onclick="toggleMatrixBadgeStyle()" style="background:var(--gray); color:var(--text-muted); border:1px solid var(--border-color); padding:6px 11px; font-size:0.76rem;">✨ ミニマル表示</button>
                 </div>
             </div>
 
@@ -606,18 +604,10 @@
                     <button type="button" onclick="clearMatrixSelection()" style="background:var(--gray); color:var(--text-muted); border:1px solid var(--border-color); padding:5px 10px; font-size:0.75rem;">選択解除</button>
                 </div>
                 <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                    <span style="font-size:0.76rem; color:var(--text-muted);">まとめて変更:</span>
                     <button type="button" onclick="applyBulkMatrixStatus(2)" style="background:#10b981; color:#000; padding:5px 10px; font-size:0.75rem;">✓ 完了</button>
                     <button type="button" onclick="applyBulkMatrixStatus(1)" style="background:#f59e0b; color:#000; padding:5px 10px; font-size:0.75rem;">● 進行中</button>
                     <button type="button" onclick="applyBulkMatrixStatus(0)" style="background:var(--gray); color:var(--text-color); border:1px solid var(--border-color); padding:5px 10px; font-size:0.75rem;">・ 未着手</button>
                 </div>
-            </div>
-
-            <div class="filter-bar">
-                <button class="filter-btn active" data-filter="all" onclick="setMatrixFilter('all', this)">すべて</button>
-                <button class="filter-btn" data-filter="active" onclick="setMatrixFilter('active', this)">進行中</button>
-                <button class="filter-btn" data-filter="todo" onclick="setMatrixFilter('todo', this)">未着手</button>
-                <button class="filter-btn" data-filter="completed" onclick="setMatrixFilter('completed', this)">完了</button>
             </div>
             
             <div class="matrix-container">
@@ -1754,7 +1744,7 @@
         });
     }
 
-    /* ================= 進捗ボード（3色円グラフ・グループ化・一括選択・ミニマル表示） ================= */
+    /* ================= 進捗ボード ================= */
     function getProcessGroupCategory(procName) {
         const name = String(procName || '').trim();
         if (['プロット', 'ネーム', '構成', 'シナリオ', 'コンテ'].some(k => name.includes(k))) {
@@ -1812,7 +1802,7 @@
         isMatrixMinimalStyle = !isMatrixMinimalStyle;
         const btn = document.getElementById('matrix-style-toggle-btn');
         if (btn) {
-            btn.textContent = isMatrixMinimalStyle ? '✨ ミニマル表示中' : '🏷️ 文字表示中';
+            btn.textContent = isMatrixMinimalStyle ? '✨ ミニマル表示' : '🏷️ 文字表示';
         }
         renderMatrixTable();
     };
@@ -1891,8 +1881,8 @@
     };
 
     function renderMatrixDonutChart(proj) {
-        const banner = document.getElementById('matrix-donut-banner');
-        if (!banner || !proj) return;
+        const container = document.getElementById('matrix-donut-compact');
+        if (!container || !proj) return;
 
         const rows = proj.matrixRows || [];
         const processes = proj.matrixProcesses || [];
@@ -1900,22 +1890,19 @@
 
         let doneCount = 0;
         let activeCount = 0;
-        let todoCount = 0;
 
         rows.forEach((_, rIdx) => {
             processes.forEach((__, pIdx) => {
                 const st = (proj.matrixData && proj.matrixData[`${rIdx}_${pIdx}`]) || 0;
                 if (st === 2) doneCount++;
                 else if (st === 1) activeCount++;
-                else todoCount++;
             });
         });
 
+        const todoCount = Math.max(0, total - doneCount - activeCount);
         const donePct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
-        const activePct = total > 0 ? Math.round((activeCount / total) * 100) : 0;
-        const todoPct = total > 0 ? Math.max(0, 100 - donePct - activePct) : 0;
 
-        const r = 34;
+        const r = 28;
         const circ = 2 * Math.PI * r;
         const doneLen = total > 0 ? (doneCount / total) * circ : 0;
         const activeLen = total > 0 ? (activeCount / total) * circ : 0;
@@ -1925,43 +1912,25 @@
         const activeOffset = -doneLen;
         const todoOffset = -(doneLen + activeLen);
 
-        banner.innerHTML = `
-            <div class="matrix-chart-left">
-                <div class="donut-wrap">
-                    <svg width="88" height="88" viewBox="0 0 88 88" style="transform: rotate(-90deg);">
-                        <circle cx="44" cy="44" r="${r}" fill="none" stroke="#1e222b" stroke-width="11"></circle>
-                        ${total > 0 ? `
-                            <circle cx="44" cy="44" r="${r}" fill="none" stroke="#334155" stroke-width="11"
-                                stroke-dasharray="${todoLen} ${circ}" stroke-dashoffset="${todoOffset}"></circle>
-                            <circle cx="44" cy="44" r="${r}" fill="none" stroke="#f59e0b" stroke-width="11"
-                                stroke-dasharray="${activeLen} ${circ}" stroke-dashoffset="${activeOffset}"></circle>
-                            <circle cx="44" cy="44" r="${r}" fill="none" stroke="#10b981" stroke-width="11"
-                                stroke-dasharray="${doneLen} ${circ}" stroke-dashoffset="${doneOffset}"></circle>
-                        ` : ''}
-                    </svg>
-                    <div class="donut-center-text">
-                        <span class="donut-percent">${donePct}%</span>
-                        <span class="donut-sub">完了率</span>
-                    </div>
+        container.innerHTML = `
+            <div class="donut-compact-wrap" title="完了:${doneCount} / 進行中:${activeCount} / 未着手:${todoCount}">
+                <svg width="72" height="72" viewBox="0 0 72 72" style="transform: rotate(-90deg);">
+                    <circle cx="36" cy="36" r="${r}" fill="none" stroke="#1e222b" stroke-width="8"></circle>
+                    ${total > 0 ? `
+                        <circle cx="36" cy="36" r="${r}" fill="none" stroke="#334155" stroke-width="8"
+                            stroke-dasharray="${todoLen} ${circ}" stroke-dashoffset="${todoOffset}"
+                            style="cursor:pointer;" onclick="setMatrixFilter('todo')"></circle>
+                        <circle cx="36" cy="36" r="${r}" fill="none" stroke="#f59e0b" stroke-width="8"
+                            stroke-dasharray="${activeLen} ${circ}" stroke-dashoffset="${activeOffset}"
+                            style="cursor:pointer;" onclick="setMatrixFilter('active')"></circle>
+                        <circle cx="36" cy="36" r="${r}" fill="none" stroke="#10b981" stroke-width="8"
+                            stroke-dasharray="${doneLen} ${circ}" stroke-dashoffset="${doneOffset}"
+                            style="cursor:pointer;" onclick="setMatrixFilter('completed')"></circle>
+                    ` : ''}
+                </svg>
+                <div class="donut-center-text">
+                    <span class="donut-percent">${donePct}%</span>
                 </div>
-                <div class="chart-legend-list">
-                    <div class="chart-legend-item" onclick="setMatrixFilter('completed')">
-                        <span class="legend-dot" style="background:#10b981;"></span>
-                        <span>完了: <b>${doneCount}</b>件 (${donePct}%)</span>
-                    </div>
-                    <div class="chart-legend-item" onclick="setMatrixFilter('active')">
-                        <span class="legend-dot" style="background:#f59e0b;"></span>
-                        <span>進行中: <b>${activeCount}</b>件 (${activePct}%)</span>
-                    </div>
-                    <div class="chart-legend-item" onclick="setMatrixFilter('todo')">
-                        <span class="legend-dot" style="background:#475569;"></span>
-                        <span>未着手: <b>${todoCount}</b>件 (${todoPct}%)</span>
-                    </div>
-                </div>
-            </div>
-            <div style="font-size:0.78rem; color:var(--text-muted); line-height:1.5;">
-                <div>全 <b>${rows.length}</b> 項目 × <b>${processes.length}</b> 工程 ＝ 計 <b>${total}</b> マス</div>
-                <div>${isMatrixBulkMode ? '☑️ チェックを入れて上のバーからまとめて変更できるよ' : '💡 マスをクリックで個別切替／「☑️ 一括選択モード」でまとめて変更'}</div>
             </div>
         `;
     }
@@ -1988,7 +1957,7 @@
                 : '';
             html += `<th>${colCbHtml}${proc} <button onclick="deleteMatrixProcess(${pIdx})" style="background:none; border:none; color:var(--danger); cursor:pointer; font-size:0.7rem; padding:0 2px;" title="工程削除">×</button></th>`;
         });
-        html += `<th>操作</th></tr>`;
+        html += `<th></th></tr>`;
 
         rows.forEach((rowName, rIdx) => {
             const isRowAllChecked = isMatrixBulkMode && visiblePIndices.length > 0 && visiblePIndices.every(pIdx => selectedMatrixCells.has(`${rIdx}_${pIdx}`));
@@ -2019,11 +1988,11 @@
                 let badgeHtml = '';
                 if (isMatrixMinimalStyle) {
                     if (status === 2) {
-                        badgeHtml = `<span class="minimal-badge status-2 ${dimClass}" onclick="toggleMatrixCell(${rIdx}, ${pIdx})" title="完了（クリックで切替）">✓</span>`;
+                        badgeHtml = `<span class="minimal-badge status-2 ${dimClass}" onclick="toggleMatrixCell(${rIdx}, ${pIdx})" title="完了">✓</span>`;
                     } else if (status === 1) {
-                        badgeHtml = `<span class="minimal-badge status-1 ${dimClass}" onclick="toggleMatrixCell(${rIdx}, ${pIdx})" title="進行中（クリックで切替）"><span class="minimal-dot-1"></span>進行中</span>`;
+                        badgeHtml = `<span class="minimal-badge status-1 ${dimClass}" onclick="toggleMatrixCell(${rIdx}, ${pIdx})" title="進行中"><span class="minimal-dot-1"></span>進行中</span>`;
                     } else {
-                        badgeHtml = `<span class="minimal-badge status-0 ${dimClass}" onclick="toggleMatrixCell(${rIdx}, ${pIdx})" title="未着手（クリックで切替）"><span class="minimal-dot-0"></span></span>`;
+                        badgeHtml = `<span class="minimal-badge status-0 ${dimClass}" onclick="toggleMatrixCell(${rIdx}, ${pIdx})" title="未着手"><span class="minimal-dot-0"></span></span>`;
                     }
                 } else {
                     let label = '未着手';
@@ -2035,7 +2004,7 @@
                 rowHtml += `<td><div class="matrix-cell-inner">${cellCbHtml}${badgeHtml}</div></td>`;
             });
 
-            rowHtml += `<td><button class="delete-btn-danger" onclick="deleteMatrixRow(${rIdx})" style="padding:3px 8px; font-size:0.72rem;">削除</button></td></tr>`;
+            rowHtml += `<td><button type="button" class="row-mini-delete" onclick="deleteMatrixRow(${rIdx})" title="行を削除">×</button></td></tr>`;
 
             if (targetFilter === 'all' || hasVisibleCell) {
                 html += rowHtml;
@@ -3018,7 +2987,7 @@
                 <label style="font-size:0.85rem; font-weight:600; display:block; margin-bottom:4px;">メモ・感想:</label>
                 <textarea id="input-content-input-${item.id}" class="memo-box" style="height: 140px;">${item.content || ''}</textarea>
                 <div style="margin-top: 12px;">
-                    <label style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:4px;">画像追加 (複数・一括選択可):</label>
+                    <label style="font-size:0.80rem; font-weight:600; display:block; margin-bottom:4px;">画像追加 (複数・一括選択可):</label>
                     <input type="file" accept="image/*" multiple onchange="handleItemImageUpload('inputs', ${item.id}, this)">
                 </div>
                 ${imgHtml ? `<div class="img-preview-container">${imgHtml}</div>` : ''}
