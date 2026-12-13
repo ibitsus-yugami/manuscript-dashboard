@@ -225,39 +225,11 @@
             padding: 8px 12px; font-size: 0.78rem; color: var(--text-muted); background: var(--gray); border-top: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
         }
 
-        /* 📍 カスタムピンアイコン */
-        .custom-location-pin {
+        .custom-pushpin-marker {
             background: transparent !important;
             border: none !important;
         }
-        .pin-badge-inner {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            transform: translate(-50%, -85%);
-            width: 34px;
-            height: 40px;
-            pointer-events: auto;
-        }
-        .pin-head-circle {
-            width: 30px;
-            height: 30px;
-            border-radius: 50% 50% 50% 0;
-            transform: rotate(-45deg);
-            background-color: var(--pin-color, #10b981);
-            border: 2px solid #ffffff;
-            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .pin-emoji-unrotate {
-            transform: rotate(45deg);
-            font-size: 14px;
-            line-height: 1;
-        }
 
-        /* カラーピッカー＆カラーコード入力行 */
         .color-picker-row {
             display: flex;
             align-items: center;
@@ -281,7 +253,6 @@
             font-size: 0.85rem;
         }
 
-        /* ジャンルピン色設定モーダル */
         #color-settings-modal {
             display: none;
             position: fixed;
@@ -878,37 +849,23 @@
         return getCategoryPinColor(item ? item.category : '');
     }
 
+    /* 小ぶりなSVGの📍画鋲ピン（丸い頭の部分だけジャンル色が変わる） */
     function createCustomPinIcon(colorHex) {
-        const safeColor = normalizeHexColor(colorHex, '#10b981');
+        const safeColor = normalizeHexColor(colorHex, '#ef4444');
         return L.divIcon({
-            className: 'custom-location-pin',
-            iconSize: [34, 40],
-            iconAnchor: [0, 0],
-            popupAnchor: [0, -34],
+            className: 'custom-pushpin-marker',
+            iconSize: [18, 24],
+            iconAnchor: [9, 24],
+            popupAnchor: [0, -22],
             html: `
-                <div class="pin-badge-inner" style="--pin-color: ${safeColor};">
-                    <div class="pin-head-circle" style="background-color: ${safeColor};">
-                        <span class="pin-emoji-unrotate">📍</span>
-                    </div>
-                </div>
+                <svg width="18" height="24" viewBox="0 0 18 24" xmlns="http://www.w3.org/2000/svg" style="display:block; overflow:visible; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.65));">
+                    <polygon points="7.8,11 10.2,11 9,24" fill="#cbd5e1" stroke="#334155" stroke-width="0.6"/>
+                    <circle cx="9" cy="6.5" r="5.8" fill="${safeColor}" stroke="#ffffff" stroke-width="1.3"/>
+                    <circle cx="7.1" cy="4.6" r="1.7" fill="rgba(255,255,255,0.45)"/>
+                </svg>
             `
         });
     }
-
-    window.syncColorInputs = function(sourceId, targetId) {
-        const src = document.getElementById(sourceId);
-        const dst = document.getElementById(targetId);
-        if (!src || !dst) return;
-        if (src.type === 'color') {
-            dst.value = src.value.toLowerCase();
-        } else {
-            const norm = normalizeHexColor(src.value, null);
-            if (norm) {
-                const picker = document.getElementById(targetId);
-                if (picker && picker.type === 'color') picker.value = norm;
-            }
-        }
-    };
 
     window.openCategoryColorModal = function() {
         const modal = document.getElementById('color-settings-modal');
@@ -2686,7 +2643,7 @@
                 <label style="font-size:0.85rem; font-weight:600; display:block; margin-bottom:4px;">メモ・感想:</label>
                 <textarea id="input-content-input-${item.id}" class="memo-box" style="height: 140px;">${item.content || ''}</textarea>
                 <div style="margin-top: 12px;">
-                    <label style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:4px;">画像追加 (複数・一括選択可):</label>
+                    <label style="font-size:0.80rem; font-weight:600; display:block; margin-bottom:4px;">画像追加 (複数・一括選択可):</label>
                     <input type="file" accept="image/*" multiple onchange="handleItemImageUpload('inputs', ${item.id}, this)">
                 </div>
                 ${imgHtml ? `<div class="img-preview-container">${imgHtml}</div>` : ''}
@@ -3119,7 +3076,7 @@
                     </div>
                 </div>
                 <div style="background: var(--gray); padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 12px;">
-                    <label style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:6px;">🎨 📍 ピンの色（カラーピッカー / カラーコード #RRGGBB・ジャンルと連動保存）:</label>
+                    <label style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:6px;">🎨 📍 ピンの頭の色（カラーピッカー / カラーコード #RRGGBB・ジャンルと連動保存）:</label>
                     <div class="color-picker-row">
                         <input type="color" id="food-pincolor-picker-${item.id}" value="${currentPinColor}" oninput="document.getElementById('food-pincolor-hex-${item.id}').value = this.value.toLowerCase(); renderFoodMapMarkers();">
                         <input type="text" id="food-pincolor-hex-${item.id}" value="${currentPinColor}" maxlength="7" oninput="const n = this.value.trim(); if(/^#[0-9a-fA-F]{6}$/.test(n)) { document.getElementById('food-pincolor-picker-${item.id}').value = n.toLowerCase(); renderFoodMapMarkers(); }">
