@@ -924,7 +924,7 @@
         const statusEl = document.getElementById('food-map-status');
         if (statusEl) {
             if (activeFoodId && foodEditingMap[activeFoodId]) {
-                statusEl.textContent = `✏️ 編集中：住所を入れて「場所からピン検索」を押すか、地図上をクリックしてピンを設定してね（表示中ピン: ${pinCount}件）`;
+                statusEl.textContent = `✏️ 編集中：住所を入れて「場所からピン検索」を押すか、そのまま「登録する」でも自動でピンが刺さるよ（表示中: ${pinCount}件）`;
             } else {
                 statusEl.textContent = `📍 表示中のピン: ${pinCount}件（ピンをクリックすると吹き出しが出ます）`;
             }
@@ -937,16 +937,124 @@
         renderFoodDetail();
     };
 
-    async function geocodeQuery(query) {
-        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`;
-        const res = await fetch(url, { headers: { 'Accept-Language': 'ja' } });
-        const data = await res.json();
-        if (Array.isArray(data) && data.length > 0) {
-            return {
-                lat: Number(parseFloat(data[0].lat).toFixed(6)),
-                lng: Number(parseFloat(data[0].lon).toFixed(6))
-            };
+    /* 住所文字列の自動クレンジング（郵便番号・全角英数・不要スペース整形） */
+    function normalizeJapaneseAddress(raw) {
+        if (!raw) return '';
+        let s = String(raw).trim();
+        // 全角英数字・ハイフンを半角へ変換
+        s = s.replace(/[！-～]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
+        s = s.replace(/[ー―‐−]/g, '-');
+        // 郵便番号（〒658-0033 や 658-0033 など先頭の7桁郵便番号）を除去
+        s = s.replace(/〒?\s*\d{3}-?\d{4}\s*/g, '');
+        // 連続スペースを1つに
+        s = s.replace(/[\s ]+/g, ' ').trim();
+        return s;
+    }
+
+    /* 日本の国土地理院（GSI）住所検索API + OpenStreetMap フォールバック */
+    async function geocodeGSI(query) {
+        if (!query) return null;
+        try {
+            const url = `https://msearch.gsi.go.jp/address-search/AddressSearch?q=${encodeURIComponent(query)}`;
+            const res = await fetch(url);
+            if (!res.ok) return null;
+            const data = await res.json();
+            if (Array.isArray(data) && data.length > 0 && data[0].geometry && Array.isArray(data[0].geometry.coordinates)) {
+                const [lng, lat] = data[0].geometry.coordinates;
+                if (typeof lat === 'number' && typeof lng === 'number') {
+                    return {
+                        lat: Number(lat.toFixed(6)),
+                        lng: Number(lng.toFixed(6))
+                    };
+                }
+            }
+        } catch (e) {
+            console.warn("GSI geocoding error:", e);
         }
+        return null;
+    }
+
+    async function geocodeNominatim(query) {
+        if (!query) return null;
+        try {
+            const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`;
+            const res = await fetch(url, { headers: { 'Accept-Language': 'ja' } });
+            if (!res.ok) return null;
+            const data = await res.json();
+            if (Array.isArray(data) && data.length > 0) {
+                return {
+                    lat: Number(parseFloat(data[0].lat).toFixed(6)),
+                    lng: Number(parseFloat(data[0].lon).toFixed(6))
+                };
+            }
+        } catch (e) {
+            console.warn("Nominatim geocoding error:", e);
+        }
+        return null;
+    }
+
+    async function smartGeocodeLocation({ addressVal, prefVal, areaVal, shopVal }) {
+        const cleanAddr = normalizeJapaneseAddress(addressVal);
+        const cleanArea = normalizeJapaneseAddress(areaVal);
+        const cleanShop = (shopVal && shopVal !== '新しいお店・メニュー') ? shopVal.trim() : '';
+        const validPref = (prefVal && prefVal !== '海外' && prefVal !== '通販・お取り寄せ' && prefVal !== 'その他') ? prefVal : '';
+
+        const candidates = [];
+
+        if (cleanAddr) {
+            // 1. そのままの正規化住所
+            candidates.push(cleanAddr);
+            // 2. 都道府県が抜けていれば補完した住所
+            if (validPref && !cleanAddr.includes(validPref)) {
+                candidates.push(`${validPref}${cleanAddr}`);
+            }
+            // 3. 建物名やスペース以降を削った住所
+            const withoutBuilding = cleanAddr.split(' ')[0];
+            if (withoutBuilding && withoutBuilding !== cleanAddr) {
+                candidates.push(withoutBuilding);
+            }
+            // 4. 番地・号（末尾の数字や「丁目」「番」「号」「-」以降）を削って町名までにした住所
+            const townOnly = withoutBuilding.replace(/(\d+丁目.*|\d+-\d+.*|\d+番.*|\d+)$/, '').trim();
+            if (townOnly && townOnly !== withoutBuilding) {
+                candidates.push(townOnly);
+                if (validPref && !townOnly.includes(validPref)) {
+                    candidates.push(`${validPref}${townOnly}`);
+                }
+            }
+        }
+
+        // 5. エリア・購入場所＋都道府県＋店名
+        if (cleanArea) {
+            if (validPref && !cleanArea.includes(validPref)) {
+                candidates.push(`${validPref} ${cleanArea}`);
+            }
+            candidates.push(cleanArea);
+        }
+        if (cleanShop) {
+            if (validPref || cleanArea) {
+                candidates.push([validPref, cleanArea, cleanShop].filter(Boolean).join(' '));
+            }
+            candidates.push(cleanShop);
+        }
+        if (validPref) {
+            candidates.push(validPref);
+        }
+
+        // 重複除去
+        const uniqueCandidates = [...new Set(candidates.map(c => c.trim()).filter(Boolean))];
+
+        // まず日本の国土地理院APIで順に検索
+        for (const q of uniqueCandidates) {
+            const coords = await geocodeGSI(q);
+            if (coords) return coords;
+        }
+
+        // 見つからない場合（海外やランドマーク施設名など）はOpenStreetMapで検索
+        for (const q of uniqueCandidates.slice(0, 4)) {
+            const coords = await geocodeNominatim(q);
+            if (coords) return coords;
+        }
+
         return null;
     }
 
@@ -956,54 +1064,39 @@
         const areaVal = (document.getElementById(`food-area-input-${id}`)?.value || '').trim();
         const shopVal = (document.getElementById(`food-shop-input-${id}`)?.value || '').trim();
 
-        const statusLabel = document.getElementById(`food-pin-status-${id}`);
-        if (statusLabel) statusLabel.textContent = "検索中...";
-
-        try {
-            let coords = null;
-
-            if (addressVal) {
-                coords = await geocodeQuery(addressVal);
-                if (!coords && prefVal && !addressVal.includes(prefVal)) {
-                    coords = await geocodeQuery(`${prefVal} ${addressVal}`);
-                }
-            } else {
-                const fallbackParts = [];
-                if (prefVal && prefVal !== '海外' && prefVal !== '通販・お取り寄せ' && prefVal !== 'その他') {
-                    fallbackParts.push(prefVal);
-                }
-                if (areaVal) fallbackParts.push(areaVal);
-                if (shopVal && shopVal !== '新しいお店・メニュー') fallbackParts.push(shopVal);
-                const fallbackQuery = fallbackParts.join(' ').trim();
-                if (!fallbackQuery) {
-                    if (statusLabel) statusLabel.textContent = "ピン未設定（住所を入力して検索してください）";
-                    alert("マップピン用の住所を入力してから「場所からピン検索」を押してね。");
-                    return;
-                }
-                coords = await geocodeQuery(fallbackQuery);
-            }
-
-            if (!coords) {
-                if (statusLabel) statusLabel.textContent = "住所が見つかりませんでした（地図をクリックして指定できます）";
-                alert("入力された住所が見つかりませんでした。番地を少し省くか、上の地図を直接クリックしてピンを立ててね。");
-                return;
-            }
-
-            foodTempCoordsMap[id] = coords;
-            updateEditingPinDisplay(id);
-
-            if (!isFoodMapVisible) toggleFoodMap();
-            setTimeout(() => {
-                if (foodMap) {
-                    foodMap.invalidateSize();
-                    foodMap.setView([coords.lat, coords.lng], 15);
-                }
-                renderFoodMapMarkers();
-            }, 120);
-        } catch (err) {
-            if (statusLabel) statusLabel.textContent = "検索エラー（地図クリックで設定できます）";
-            alert("位置検索に失敗しました。上の地図をクリックして直接ピンを立ててね。");
+        if (!addressVal && !prefVal && !areaVal && (!shopVal || shopVal === '新しいお店・メニュー')) {
+            alert("住所・都道府県・エリア・店名のいずれかを入力してから検索を押してね。");
+            return;
         }
+
+        const statusLabel = document.getElementById(`food-pin-status-${id}`);
+        if (statusLabel) {
+            statusLabel.textContent = "🔍 位置を検索中...";
+            statusLabel.style.color = "#38bdf8";
+        }
+
+        const coords = await smartGeocodeLocation({ addressVal, prefVal, areaVal, shopVal });
+
+        if (!coords) {
+            if (statusLabel) {
+                statusLabel.textContent = "見つかりませんでした（地図を直接クリックして指定できます）";
+                statusLabel.style.color = "#f87171";
+            }
+            alert("場所が見つかりませんでした。上の地図を直接クリックするとその場所にピンが立つよ！");
+            return;
+        }
+
+        foodTempCoordsMap[id] = coords;
+        updateEditingPinDisplay(id);
+
+        if (!isFoodMapVisible) toggleFoodMap();
+        setTimeout(() => {
+            if (foodMap) {
+                foodMap.invalidateSize();
+                foodMap.setView([coords.lat, coords.lng], 15);
+            }
+            renderFoodMapMarkers();
+        }, 120);
     };
 
     window.clearFoodLocationPin = function(id) {
@@ -1020,7 +1113,7 @@
             statusLabel.textContent = `📍 ピン設定済 (${coords.lat}, ${coords.lng})`;
             statusLabel.style.color = '#34d399';
         } else {
-            statusLabel.textContent = 'ピン未設定（住所検索または地図クリックで設定）';
+            statusLabel.textContent = 'ピン未設定（住所入力後に検索、または登録時に自動検索されます）';
             statusLabel.style.color = 'var(--text-muted)';
         }
     }
@@ -2554,14 +2647,38 @@
     window.saveFoodEdit = async function(id) {
         const shopNameVal = document.getElementById(`food-shop-input-${id}`).value;
         const categoryVal = document.getElementById(`food-category-input-${id}`).value;
-        const prefVal = document.getElementById(`food-pref-input-${id}`).value;
+        let prefVal = document.getElementById(`food-pref-input-${id}`).value;
         const areaVal = document.getElementById(`food-area-input-${id}`).value;
         const addressVal = document.getElementById(`food-address-input-${id}`).value;
         const ratingVal = Number(document.getElementById(`food-rating-input-${id}`).value) || 5;
         const visitDateVal = document.getElementById(`food-date-input-${id}`).value;
         const linkVal = document.getElementById(`food-link-input-${id}`).value;
         const contentVal = document.getElementById(`food-content-input-${id}`).value;
-        const coords = (id in foodTempCoordsMap) ? foodTempCoordsMap[id] : undefined;
+
+        // 都道府県が未選択でも、住所やエリアから自動検出して補完
+        if (!prefVal) {
+            prefVal = detectPrefectureFromText(addressVal) || detectPrefectureFromText(areaVal) || '';
+        }
+
+        let coords = (id in foodTempCoordsMap) ? foodTempCoordsMap[id] : undefined;
+
+        // ピン検索を押し忘れていても、住所やエリアが入っていてピンが未設定なら自動で検索してピンを刺す
+        if (!coords && (addressVal.trim() || areaVal.trim() || prefVal)) {
+            const statusLabel = document.getElementById(`food-pin-status-${id}`);
+            if (statusLabel) {
+                statusLabel.textContent = "🔍 登録と同時に位置を検索中...";
+                statusLabel.style.color = "#38bdf8";
+            }
+            const autoFound = await smartGeocodeLocation({
+                addressVal: addressVal.trim(),
+                prefVal,
+                areaVal: areaVal.trim(),
+                shopVal: shopNameVal.trim()
+            });
+            if (autoFound) {
+                coords = autoFound;
+            }
+        }
 
         await updateCloudData(data => {
             const item = data.food_reports.find(i => i.id === id);
@@ -2584,6 +2701,9 @@
         foodEditingMap[id] = false;
         delete foodTempCoordsMap[id];
         renderFoodManager();
+        if (coords && typeof coords.lat === 'number') {
+            focusFoodOnMap(id);
+        }
     }
 
     function renderFoodManager() {
@@ -2678,7 +2798,7 @@
             const coords = (item.id in foodTempCoordsMap)
                 ? foodTempCoordsMap[item.id]
                 : (typeof item.lat === 'number' && typeof item.lng === 'number' ? { lat: item.lat, lng: item.lng } : null);
-            const pinStatusText = coords ? `📍 ピン設定済 (${coords.lat}, ${coords.lng})` : 'ピン未設定（住所検索または地図クリックで設定）';
+            const pinStatusText = coords ? `📍 ピン設定済 (${coords.lat}, ${coords.lng})` : 'ピン未設定（住所入力後に検索、または登録時に自動検索されます）';
             const pinStatusColor = coords ? '#34d399' : 'var(--text-muted)';
 
             pane.innerHTML = `
@@ -2728,8 +2848,8 @@
                 <input type="text" id="food-link-input-${item.id}" value="${item.link || ''}" placeholder="https://www.example.com/..." style="margin-bottom:12px;">
 
                 <div style="background: var(--gray); padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 12px;">
-                    <label style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:4px;">📍 マップピン用の住所:</label>
-                    <input type="text" id="food-address-input-${item.id}" value="${item.mapAddress || ''}" placeholder="例：神奈川県相模原市南区相模大野..." style="margin-bottom: 8px;">
+                    <label style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:4px;">📍 マップピン用の住所（郵便番号・番地・ビル名入りでもOK）:</label>
+                    <input type="text" id="food-address-input-${item.id}" value="${item.mapAddress || ''}" placeholder="例：〒658-0033 兵庫県神戸市東灘区向洋町西５丁目１" style="margin-bottom: 8px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                         <span id="food-pin-status-${item.id}" style="font-size: 0.78rem; font-weight: 600; color: ${pinStatusColor};">${pinStatusText}</span>
                         <div style="display: flex; gap: 6px;">
